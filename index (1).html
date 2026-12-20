@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cyber Strike: Unlimited</title>
+<style>
+  :root {
+    --bg: #050814;
+    --panel: rgba(12, 20, 42, 0.88);
+    --border: rgba(0, 229, 255, 0.35);
+    --cyan: #00e5ff;
+    --gold: #ffd166;
+    --diamond: #7bf2ff;
+    --pink: #ff2e88;
+    --green: #38ef7d;
+    --text: #eaf6ff;
+    --muted: #93a8c7;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  /* HUD */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: 10px 16px; display: none;
+    justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10;
+    background: linear-gradient(180deg, rgba(5,8,20,0.85) 0%, rgba(5,8,20,0) 100%);
+  }
+  .hud-group { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .pill {
+    background: rgba(10, 18, 38, 0.78);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 0 12px rgba(0,229,255,0.12);
+    backdrop-filter: blur(6px);
+  }
+  .pill.gold { border-color: rgba(255,209,102,0.5); color: var(--gold); }
+  .pill.diamond { border-color: rgba(123,242,255,0.55); color: var(--diamond); }
+  .pill.pink { border-color: rgba(255,46,136,0.55); color: #ff77b1; }
+  .bar-wrap {
+    width: 130px; height: 10px; background: rgba(255,255,255,0.12);
+    border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2);
+  }
+  .bar-fill { height: 100%; width: 100%; transition: width 0.1s linear; }
+  #hpBar { background: linear-gradient(90deg, #ff2e88, #ff6b6b); }
+  #empBar { background: linear-gradient(90deg, #00e5ff, #38ef7d); }
+  #bossHud {
+    position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+    width: min(460px, 85vw); display: none; z-index: 10; pointer-events: none;
+    text-align: center;
+  }
+  #bossName { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #ff77b1; font-weight: 800; margin-bottom: 4px; text-shadow: 0 0 8px rgba(255,46,136,0.6); }
+  #bossBarWrap { width: 100%; height: 12px; background: rgba(20,0,15,0.8); border: 1px solid rgba(255,46,136,0.7); border-radius: 999px; overflow: hidden; }
+  #bossBar { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2e88, #ffd166); transition: width 0.08s linear; }
+
+  .hud-btn {
+    pointer-events: auto; cursor: pointer;
+    background: rgba(12, 24, 52, 0.85); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 6px 11px; font-size: 12px; font-weight: 700;
+    transition: transform 0.12s, border-color 0.12s, background 0.12s;
+  }
+  .hud-btn:hover { border-color: var(--cyan); background: rgba(0,229,255,0.18); transform: translateY(-1px); }
+
+  /* Mobile controls */
+  #empBtn {
+    position: fixed; right: 20px; bottom: 20px; z-index: 11;
+    width: 66px; height: 66px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(0,229,255,0.35), rgba(5,12,30,0.88));
+    border: 2px solid var(--cyan); color: #fff; font-weight: 800; font-size: 12px;
+    display: none; align-items: center; justify-content: center; flex-direction: column;
+    box-shadow: 0 0 20px rgba(0,229,255,0.4); cursor: pointer;
+  }
+  #empBtn.ready { animation: pulse 1.2s infinite; }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 14px rgba(0,229,255,0.4); transform: scale(1); }
+    50% { box-shadow: 0 0 28px rgba(56,239,125,0.85); transform: scale(1.06); }
+  }
+
+  /* Overlays / Menus */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, rgba(10,18,45,0.68) 0%, rgba(3,5,14,0.92) 100%);
+    backdrop-filter: blur(8px);
+    padding: 16px;
+  }
+  .card {
+    width: min(760px, 100%); max-height: 92vh; overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 20px; padding: 24px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6), inset 0 0 30px rgba(0,229,255,0.06);
+  }
+  .title {
+    margin: 0; font-size: clamp(28px, 5vw, 44px); font-weight: 900;
+    letter-spacing: 2px; text-transform: uppercase;
+    background: linear-gradient(90deg, #00e5ff, #ffffff, #ff2e88);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    text-align: center;
+  }
+  .subtitle { text-align: center; color: var(--muted); font-size: 13px; margin: 4px 0 18px; letter-spacing: 1px; }
+
+  .wallet {
+    display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px;
+  }
+  .modes {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px; margin-bottom: 18px;
+  }
+  .mode-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 12px; cursor: pointer;
+    transition: all 0.15s ease; text-align: left;
+  }
+  .mode-card:hover { border-color: rgba(0,229,255,0.5); transform: translateY(-2px); }
+  .mode-card.active {
+    border-color: var(--cyan); background: rgba(0,229,255,0.12);
+    box-shadow: 0 0 18px rgba(0,229,255,0.22);
+  }
+  .mode-card h4 { margin: 0 0 4px; font-size: 14px; color: #fff; }
+  .mode-card p { margin: 0; font-size: 11px; color: var(--muted); line-height: 1.35; }
+
+  .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    border: none; border-radius: 12px; padding: 12px 22px;
+    font-size: 14px; font-weight: 800; letter-spacing: 0.6px;
+    cursor: pointer; transition: transform 0.12s, box-shadow 0.12s, opacity 0.12s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary {
+    background: linear-gradient(135deg, #00e5ff, #0077ff); color: #031022;
+    box-shadow: 0 8px 24px rgba(0,229,255,0.35);
+  }
+  .btn-secondary {
+    background: rgba(255,255,255,0.08); color: #fff;
+    border: 1px solid rgba(255,255,255,0.2);
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, #ffd166, #ff9f1c); color: #1b1200;
+    box-shadow: 0 6px 18px rgba(255,209,102,0.3);
+  }
+  .btn-diamond {
+    background: linear-gradient(135deg, #7bf2ff, #6b66ff); color: #061028;
+    box-shadow: 0 6px 18px rgba(123,242,255,0.3);
+  }
+
+  /* Shop tabs */
+  .tabs { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab {
+    padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    background: rgba(255,255,255,0.06); color: var(--muted); border: 1px solid transparent;
+    cursor: pointer;
+  }
+  .tab.active { background: rgba(0,229,255,0.16); color: var(--cyan); border-color: var(--cyan); }
+  .shop-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px;
+  }
+  .shop-item {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .shop-item h4 { margin: 0; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  .shop-item p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.35; }
+  .shop-item .btn { padding: 8px 12px; font-size: 12px; width: 100%; }
+
+  .controls-hint {
+    margin-top: 16px; text-align: center; font-size: 11px; color: var(--muted);
+  }
+  .hidden { display: none !important; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: rgba(8, 22, 46, 0.95); border: 1px solid var(--cyan);
+    color: #fff; padding: 10px 18px; border-radius: 999px;
+    font-size: 13px; font-weight: 700; z-index: 40;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    opacity: 0; pointer-events: none; transition: opacity 0.25s, transform 0.25s;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(-6px); }
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-group">
+    <div class="pill" id="hudLevel">LVL 1</div>
+    <div class="pill pink" id="hudMode">CAMPAIGN</div>
+    <div class="pill" style="gap:8px;">
+      <span style="font-size:11px;color:#ff85b3;">HP</span>
+      <div class="bar-wrap"><div class="bar-fill" id="hpBar"></div></div>
+    </div>
+    <div class="pill" style="gap:8px;">
+      <span style="font-size:11px;color:#7bf2ff;">EMP</span>
+      <div class="bar-wrap" style="width:90px;"><div class="bar-fill" id="empBar"></div></div>
+    </div>
+  </div>
+  <div class="hud-group">
+    <div class="pill" id="hudScore">0</div>
+    <div class="pill" id="hudTimer" style="display:none;color:#ffd166;">90s</div>
+    <div class="pill gold">🪙 <span id="hudCoins">0</span></div>
+    <div class="pill diamond">💎 <span id="hudDiamonds">0</span></div>
+    <button class="hud-btn" id="btnAudio" title="Toggle Sound">🔊</button>
+    <button class="hud-btn" id="btnPause">⏸</button>
+  </div>
+</div>
+
+<div id="bossHud">
+  <div id="bossName">DREADNOUGHT MK-I</div>
+  <div id="bossBarWrap"><div id="bossBar"></div></div>
+</div>
+
+<div id="empBtn">
+  <span>EMP</span>
+  <span style="font-size:9px;opacity:.8;">SPACE</span>
+</div>
+
+<!-- MAIN MENU -->
+<div id="menuOverlay" class="overlay">
+  <div class="card">
+    <h1 class="title">Cyber Strike: Unlimited</h1>
+    <div class="subtitle">INFINITE PROCEDURAL SECTORS • 4 MODES • HANGAR & ECONOMY</div>
+
+    <div class="wallet">
+      <div class="pill gold">🪙 <span id="menuCoins">0</span> Points</div>
+      <div class="pill diamond">💎 <span id="menuDiamonds">0</span> Diamonds</div>
+      <div class="pill">🏆 Best: <span id="menuBest">0</span></div>
+      <div class="pill">🚀 Max Lvl: <span id="menuMaxLvl">1</span></div>
+    </div>
+
+    <div class="modes" id="modeList">
+      <div class="mode-card active" data-mode="campaign">
+        <h4>🌌 Campaign</h4>
+        <p>Unlimited levels with escalating enemy waves & a boss every 3 levels.</p>
+      </div>
+      <div class="mode-card" data-mode="endless">
+        <h4>♾️ Endless Survival</h4>
+        <p>Non-stop onslaught. Multiplier grows fast for massive Point & Diamond drops.</p>
+      </div>
+      <div class="mode-card" data-mode="bossrush">
+        <h4>☠️ Boss Rush</h4>
+        <p>Back-to-back multi-phase dreadnoughts. High Diamond payout per kill.</p>
+      </div>
+      <div class="mode-card" data-mode="timeattack">
+        <h4>⏱️ Time Attack</h4>
+        <p>90 seconds to rack up the highest score & bonus crate rewards.</p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="btnPlay">▶ LAUNCH MISSION</button>
+      <button class="btn btn-secondary" id="btnOpenShop">🛒 HANGAR & SHOP</button>
+      <button class="btn btn-gold" id="btnDaily">🎁 DAILY BONUS</button>
+    </div>
+
+    <div class="controls-hint">
+      Move: <b>WASD / Arrow Keys / Mouse / Touch</b> • Auto-Fire enabled • EMP Shockwave: <b>Space / E</b> • Pause: <b>P / Esc</b>
+    </div>
+  </div>
+</div>
+
+<!-- SHOP / HANGAR -->
+<div id="shopOverlay" class="overlay hidden">
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+      <h2 style="margin:0;letter-spacing:1px;">🛠️ HANGAR & SHOP</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div class="pill gold">🪙 <span id="shopCoins">0</span></div>
+        <div class="pill diamond">💎 <span id="shopDiamonds">0</span></div>
+        <button class="btn btn-secondary" style="padding:7px 14px;font-size:12px;" id="btnCloseShop">✕ Back</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="upgrades">Upgrades</button>
+      <button class="tab" data-tab="ships">Starfighters</button>
+      <button class="tab" data-tab="exchange">Diamond Exchange</button>
+    </div>
+
+    <div class="shop-grid" id="shopContent"></div>
+  </div>
+</div>
+
+<!-- PAUSE -->
+<div id="pauseOverlay" class="overlay hidden">
+  <div class="card" style="max-width:380px;text-align:center;">
+    <h2 style="margin-top:0;letter-spacing:2px;">PAUSED</h2>
+    <div class="actions" style="flex-direction:column;">
+      <button class="btn btn-primary" id="btnResume">▶ RESUME</button>
+      <button class="btn btn-secondary" id="btnQuitToMenu">🏠 MAIN MENU</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME OVER -->
+<div id="overOverlay" class="overlay hidden">
+  <div class="card" style="max-width:440px;text-align:center;">
+    <h2 id="overTitle" style="margin-top:0;font-size:30px;color:#ff5e9c;letter-spacing:2px;">MISSION FAILED</h2>
+    <div class="wallet" style="margin-bottom:16px;">
+      <div class="pill">Score: <span id="overScore">0</span></div>
+      <div class="pill">Level: <span id="overLvl">1</span></div>
+      <div class="pill gold">+<span id="overCoins">0</span> 🪙</div>
+      <div class="pill diamond">+<span id="overDiamonds">0</span> 💎</div>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" id="btnRetry">↻ PLAY AGAIN</button>
+      <button class="btn btn-secondary" id="btnOverShop">🛒 HANGAR</button>
+      <button class="btn btn-secondary" id="btnOverMenu">🏠 MENU</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="index.js"></script>
+</body>
+</html>
